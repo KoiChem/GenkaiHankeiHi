@@ -261,10 +261,14 @@ function createFCCView({ THREE, renderer, controls, state: shared, getCamera, ca
         if(held){selectionGlow.clear();onIonTap(6,held);controls.enabled=true;}
         held=null;
     }
+    function holdTarget(p){
+        if(!enabled())return onIonTap(0,p);
+        return state.atom>0?G.pickAtom(pick(p.x,p.y,'atom'),state.hidden,'hide',null):null;
+    }
     function beginHold(){
         if(!down||down.moved||pointers.size!==1)return;
         const p={x:down.x,y:down.y};
-        const id=enabled()?(state.atom>0?G.pickAtom(pick(p.x,p.y,'atom'),state.hidden,'hide',null):null):onIonTap(0,p);
+        const id=holdTarget(p);
         if(!id)return;
         held={id,...p};clearTimeout(tapTimer);taps=0;tapPoint=null;
         if(enabled())selectionGlow.select(atomObjects.find(o=>o.userData.site.id===id).children);
@@ -297,8 +301,16 @@ function createFCCView({ THREE, renderer, controls, state: shared, getCamera, ca
     window.addEventListener('pointermove',e=>{
         if(!down||e.pointerId!==down.id)return;
         if(held)return;
-        if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){clearTimeout(holdTimer);down.moved=true;clearTimeout(tapTimer);taps=0;tapPoint=null;recentHide=null;onViewChange();}
-    });
+        if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){
+            clearTimeout(holdTimer);down.moved=true;clearTimeout(tapTimer);taps=0;tapPoint=null;recentHide=null;onViewChange();
+        }else if(!down.moved&&e.pointerType==='mouse'&&e.buttons===1){
+            // Keep jitter over a selectable atom out of both glide and Trackball.
+            down.overAtom ??= !!holdTarget(down);
+            if(down.overAtom)e.stopPropagation();
+        }
+    },true);
+    // Trackball r128 skips its document pointerup when disabled. Unlock in
+    // capture so it ends the drag before the next button-free mouse movement.
     window.addEventListener('pointerup',e=>{
         pointers.delete(e.pointerId);
         if(!down||e.pointerId!==down.id)return;
@@ -315,7 +327,7 @@ function createFCCView({ THREE, renderer, controls, state: shared, getCamera, ca
         taps++;tapPoint={x:e.clientX,y:e.clientY};
         if(taps===3)cancelGesture();
         else tapTimer=setTimeout(()=>{const count=taps,p=tapPoint;cancelGesture();if(p)tap(count,p);},300);
-    });
+    },true);
     window.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);cancelGesture();});
     window.addEventListener('blur',()=>{pointers.clear();cancelGesture();});
     canvas.addEventListener('wheel',viewChanged,{passive:true});
