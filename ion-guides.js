@@ -59,7 +59,7 @@ const IonGuides = (() => {
             // Any segment midpoint is on all defining planes for this batch.
             batch.userData.center=new THREE.Vector3(...g.segments[0].a).lerp(new THREE.Vector3(...g.segments[0].b),.5).multiplyScalar(a);
             for(const halo of (gray?[false,true]:[false])){
-                const radius=g.role==='frame' ? .0025+(halo?.0018:0) : .00175+(halo?.0009:0);
+                const radius=g.role==='frame' ? (.0025+(halo?.0018:0))*.75 : .00175+(halo?.0009:0);
                 const geo=new THREE.CylinderGeometry(1,1,1,8,1);
                 const mat=new THREE.MeshBasicMaterial({color:halo?0xe9ecef:(g.role==='frame'?0x38698a:0x8e3b50),
                     side:halo?THREE.BackSide:THREE.FrontSide,clippingPlanes:g.trim?[diagonalPlane]:[]});
