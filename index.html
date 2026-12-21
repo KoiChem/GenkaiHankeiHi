@@ -161,6 +161,7 @@
     </style>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TrackballControls.js"></script>
+    <script src="ion-guides.js?v=20261221-guides"></script>
     <script src="fcc-geometry.js"></script>
     <script src="selection-glow.js?v=20261112-dpr-fix"></script>
     <script src="fcc-view.js?v=20261214-mouse-hold"></script>
@@ -296,18 +297,20 @@
         <p class="context-reason full-row" id="ion-section-reason">格子切り出しをオンにすると断面操作が使えます</p>
     </div>
 
-    <p class="context-reason" id="ion-opacity-reason" hidden>補助線を消すと不透明度を変更できます</p>
     <div class="control-group" id="legacy-opacity" style="margin-bottom: 12px;">
         <div class="label-text" style="margin-bottom: 4px;"><span>不透明度</span></div>
         <div class="opacity-row" id="opacity-p-row">
             <span class="opacity-label">陽 <span id="opacity-p-display">70%</span></span>
-            <input type="range" id="opacity-p-slider" aria-label="陽イオンの不透明度" aria-describedby="ion-opacity-reason" min="0" max="1.0" step="0.01" value="0.70" style="flex: 1;">
+            <input type="range" id="opacity-p-slider" aria-label="陽イオンの不透明度" min="0" max="1.0" step="0.01" value="0.70" style="flex: 1;">
         </div>
         <div class="opacity-row" id="opacity-m-row">
             <span class="opacity-label">陰 <span id="opacity-m-display">60%</span></span>
-            <input type="range" id="opacity-m-slider" aria-label="陰イオンの不透明度" aria-describedby="ion-opacity-reason" min="0" max="1.0" step="0.01" value="0.60" style="flex: 1;">
+            <input type="range" id="opacity-m-slider" aria-label="陰イオンの不透明度" min="0" max="1.0" step="0.01" value="0.60" style="flex: 1;">
         </div>
-        <div class="btn-group" style="margin-top:8px"><button id="ion-restore" aria-describedby="ion-restore-reason">全イオンを再表示</button></div>
+        <div class="btn-group" style="margin-top:8px">
+            <button type="button" id="ion-guide-cycle">補助線：なし</button>
+            <button id="ion-restore" aria-describedby="ion-restore-reason">全イオンを再表示</button>
+        </div>
         <p class="context-reason" id="ion-restore-reason">非表示のイオンはありません</p>
     </div>
 
@@ -344,12 +347,7 @@
         colors: {
             cation: 0xFFB6C1,
             anion: 0xADD8E6,
-            grid: 0x007aff,
-            auxYellow: 0xffff00,
-            auxGreen:  0x00ff00,
-            auxPink:   0xff00cc,
-            auxPurple: 0xbf00ff,
-            auxCyan:   0x00ffff
+            grid: 0x007aff
         },
         snapPoints: [0.225, 0.414, 0.732, 1.0, 1.366, 2.415, 4.444],
         ratioMap: {
@@ -368,9 +366,6 @@
         rMinus: 1.0,
         opacityP: 0.70,
         opacityM: 0.60,
-        savedOpacityP: 0.70,
-        savedOpacityM: 0.60,
-        isOpacityForced: false,
         isClipping: true,
         isCapsVisible: true,
         isFixedBoxMode: true,
@@ -395,6 +390,7 @@
                 disposeHierarchy(node.children[i]);
             }
         }
+        if (node.isInstancedMesh) node.dispose();
         if (node.geometry) node.geometry.dispose();
         if (node.material) {
             if (Array.isArray(node.material)) {
@@ -408,7 +404,7 @@
 
     function initSim() {
         let scene, activeCamera, cameraP, cameraO, renderer, controls, fcc, ionLight;
-        let atomsGroup, gridFrame, diagonalLinesGroup, surfaceLinesGroup, boxEdgesGroup;
+        let atomsGroup, gridFrame, boxEdgesGroup;
         let isRightDown = false, isTouchPan = false;
         let lastPanX = 0, lastPanY = 0;
         let currentPlanes = [];
@@ -432,8 +428,6 @@
             ratioPinBtn: document.getElementById('toggle-ratio-pin'),
             opacityPSlider: document.getElementById('opacity-p-slider'),
             opacityMSlider: document.getElementById('opacity-m-slider'),
-            opacityPRow: document.getElementById('opacity-p-row'),
-            opacityMRow: document.getElementById('opacity-m-row'),
             clippingBtn: document.getElementById('toggle-clipping'),
             diagonalBtn: document.getElementById('toggle-diagonal'),
             btnPersp: document.getElementById('btn-persp'),
@@ -541,8 +535,6 @@
             scene.add(ionLight, ionLight.target);
 
             atomsGroup = new THREE.Group(); scene.add(atomsGroup);
-            diagonalLinesGroup = new THREE.Group(); scene.add(diagonalLinesGroup);
-            surfaceLinesGroup = new THREE.Group(); scene.add(surfaceLinesGroup);
             boxEdgesGroup = new THREE.Group(); scene.add(boxEdgesGroup);
         };
 
@@ -601,34 +593,14 @@
             DOM.opacityPDisplay.innerText = Math.round(STATE.opacityP * 100) + '%';
             DOM.opacityMDisplay.innerText = Math.round(STATE.opacityM * 100) + '%';
 
-            if (STATE.isOpacityForced) {
-                DOM.opacityPSlider.disabled = true;
-                DOM.opacityMSlider.disabled = true;
-                DOM.opacityPRow.style.opacity = '0.5';
-                DOM.opacityMRow.style.opacity = '0.5';
-            } else {
-                DOM.opacityPSlider.disabled = false;
-                DOM.opacityMSlider.disabled = false;
-                DOM.opacityPRow.style.opacity = '1';
-                DOM.opacityMRow.style.opacity = '1';
-            }
         };
 
-        const checkOpacityForceState = () => {
-            const shouldForce = STATE.auxLinesState > 0;
-            if (shouldForce && !STATE.isOpacityForced) {
-                STATE.savedOpacityP = STATE.opacityP;
-                STATE.savedOpacityM = STATE.opacityM;
-                STATE.opacityP = 1.0;
-                STATE.opacityM = 1.0;
-                STATE.isOpacityForced = true;
-                updateOpacityUI();
-            } else if (!shouldForce && STATE.isOpacityForced) {
-                STATE.opacityP = STATE.savedOpacityP;
-                STATE.opacityM = STATE.savedOpacityM;
-                STATE.isOpacityForced = false;
-                updateOpacityUI();
-            }
+        // Both the visible-ion gesture and this keyboard-accessible fallback use the same cycle.
+        const ionGuideLabels = ['なし', '枠', '枠＋対角線'];
+        const cycleIonGuides = () => {
+            if (STATE.type === 'FCC') return;
+            STATE.auxLinesState = (STATE.auxLinesState + 1) % ionGuideLabels.length;
+            updateScene();
         };
 
         function syncPanelUI() {
@@ -651,10 +623,13 @@
             const sectionReason = document.getElementById('ion-section-reason');
             sectionReason.hidden = !DOM.diagonalBtn.disabled;
             describeControl(DOM.diagonalBtn,'ion-section-reason',DOM.diagonalBtn.disabled);
-            const opacityReason = document.getElementById('ion-opacity-reason');
-            opacityReason.hidden = STATE.type==='FCC' || !STATE.isOpacityForced;
-            describeControl(DOM.opacityPSlider,'ion-opacity-reason',!opacityReason.hidden);
-            describeControl(DOM.opacityMSlider,'ion-opacity-reason',!opacityReason.hidden);
+            const guide = document.getElementById('ion-guide-cycle');
+            const mode = STATE.auxLinesState;
+            const next = ionGuideLabels[(mode + 1) % ionGuideLabels.length];
+            guide.textContent = '補助線：' + ionGuideLabels[mode];
+            guide.classList.toggle('active', mode !== 0);
+            guide.title = '次の表示：' + next;
+            guide.setAttribute('aria-label', guide.textContent + '。' + guide.title);
             document.querySelectorAll('#ui-panel button[data-type],#ui-panel button[data-mode],#ui-panel button[data-color],#ui-panel button[data-prop],#toggle-pin,#toggle-ratio-pin,#btn-persp,#btn-ortho,#btn-stereo').forEach(button=>button.setAttribute('aria-pressed',String(button.classList.contains('active'))));
         }
 
@@ -672,8 +647,6 @@
             fcc.deactivate();
             ionSites = [];
             while(atomsGroup.children.length > 0){ disposeHierarchy(atomsGroup.children[0]); }
-            while(diagonalLinesGroup.children.length > 0){ disposeHierarchy(diagonalLinesGroup.children[0]); }
-            while(surfaceLinesGroup.children.length > 0){ disposeHierarchy(surfaceLinesGroup.children[0]); }
             while(boxEdgesGroup.children.length > 0){ disposeHierarchy(boxEdgesGroup.children[0]); }
             if (gridFrame) { disposeHierarchy(gridFrame); gridFrame = null; }
 
@@ -722,8 +695,8 @@
 
             const segments = STATE.isLowQuality ? 16 : 32;
             const baseSphereGeo = new THREE.SphereGeometry(1, segments, segments);
-            const matP = new THREE.MeshPhongMaterial({ color: CONFIG.colors.cation, clippingPlanes: planes, transparent: true, opacity: STATE.opacityP, shininess: 40 });
-            const matM = new THREE.MeshPhongMaterial({ color: CONFIG.colors.anion, clippingPlanes: planes, transparent: true, opacity: STATE.opacityM, shininess: 40 });
+            const matP = new THREE.MeshPhongMaterial({ color: CONFIG.colors.cation, clippingPlanes: planes, transparent: !STATE.auxLinesState || STATE.opacityP < 1, depthWrite: !STATE.auxLinesState || STATE.opacityP >= 1, opacity: STATE.opacityP, shininess: 40 });
+            const matM = new THREE.MeshPhongMaterial({ color: CONFIG.colors.anion, clippingPlanes: planes, transparent: !STATE.auxLinesState || STATE.opacityM < 1, depthWrite: !STATE.auxLinesState || STATE.opacityM >= 1, opacity: STATE.opacityM, shininess: 40 });
 
             const addIon = (radius, isCation, px, py, pz) => {
                 const currentOpacity = isCation ? STATE.opacityP : STATE.opacityM;
@@ -746,7 +719,8 @@
                             const capMat = new THREE.MeshBasicMaterial({
                                 color: isCation ? CONFIG.colors.cation : CONFIG.colors.anion,
                                 side: THREE.DoubleSide, clippingPlanes: planes,
-                                transparent: true, opacity: Math.min(currentOpacity + 0.2, 1.0),
+                                transparent: !STATE.auxLinesState || currentOpacity < 1, depthWrite: !STATE.auxLinesState || currentOpacity >= 1,
+                                opacity: STATE.auxLinesState ? currentOpacity : Math.min(currentOpacity + 0.2, 1.0),
                                 polygonOffset: true, polygonOffsetFactor: -1
                             });
                             const cap = new THREE.Mesh(new THREE.CircleGeometry(capR, segments), capMat);
@@ -796,131 +770,10 @@
                 }
             }
 
-            const createLineObj = (p1, p2, colorHex, opacity, depthTest, usePlanes) => {
-                const matParams = {
-                    color: colorHex,
-                    transparent: true,
-                    opacity: opacity,
-                    depthTest: depthTest,
-                    side: THREE.DoubleSide,
-                    polygonOffset: true,
-                    polygonOffsetFactor: -2,
-                    polygonOffsetUnits: -2
-                };
-                if (usePlanes) matParams.clippingPlanes = planes;
-
-                const mat = new THREE.MeshBasicMaterial(matParams);
-                const dist = p1.distanceTo(p2);
-                const geo = new THREE.CylinderGeometry(draw_a * 0.0015, draw_a * 0.0015, dist, 6, 1, false);
-                const mesh = new THREE.Mesh(geo, mat);
-                mesh.position.copy(p1).lerp(p2, 0.5);
-
-                if (dist > 0.0001) {
-                    const dir = new THREE.Vector3().subVectors(p2, p1).normalize();
-                    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-                }
-                return mesh;
-            };
-
-            if (STATE.auxLinesState > 0) {
-                const colorDiagonal1 = STATE.auxLinesState === 1 ? CONFIG.colors.auxYellow : CONFIG.colors.auxPink;
-                const colorDiagonal2 = STATE.auxLinesState === 1 ? CONFIG.colors.auxGreen : CONFIG.colors.auxPurple;
-
-                const faces = [
-                    { n: [0,0,1],  c: [draw_a/2, draw_a/2, draw_a], pts: [ [0,0,draw_a, draw_a,draw_a,draw_a], [0,draw_a,draw_a, draw_a,0,draw_a] ] },
-                    { n: [0,0,-1], c: [draw_a/2, draw_a/2, 0],      pts: [ [0,0,0, draw_a,draw_a,0], [0,draw_a,0, draw_a,0,0] ] },
-                    { n: [1,0,0],  c: [draw_a, draw_a/2, draw_a/2], pts: [ [draw_a,0,0, draw_a,draw_a,draw_a], [draw_a,draw_a,0, draw_a,0,draw_a] ] },
-                    { n: [-1,0,0], c: [0, draw_a/2, draw_a/2],      pts: [ [0,0,0, 0,draw_a,draw_a], [0,draw_a,0, 0,0,draw_a] ] },
-                    { n: [0,1,0],  c: [draw_a/2, draw_a, draw_a/2], pts: [ [0,draw_a,0, draw_a,draw_a,draw_a], [0,draw_a,draw_a, draw_a,draw_a,0] ] },
-                    { n: [0,-1,0], c: [draw_a/2, 0, draw_a/2],      pts: [ [0,0,0, draw_a,0,draw_a], [0,0,draw_a, draw_a,0,0] ] }
-                ];
-
-                const edges = [
-                    { pts: [0,0,0, draw_a,0,0], normals: [[0,-1,0], [0,0,-1]] },
-                    { pts: [0,0,0, 0,0,draw_a], normals: [[0,-1,0], [-1,0,0]] },
-                    { pts: [draw_a,0,0, draw_a,0,draw_a], normals: [[0,-1,0], [1,0,0]] },
-                    { pts: [0,0,draw_a, draw_a,0,draw_a], normals: [[0,-1,0], [0,0,1]] },
-                    { pts: [0,draw_a,0, draw_a,draw_a,0], normals: [[0,1,0], [0,0,-1]] },
-                    { pts: [0,draw_a,0, 0,draw_a,draw_a], normals: [[0,1,0], [-1,0,0]] },
-                    { pts: [draw_a,draw_a,0, draw_a,draw_a,draw_a], normals: [[0,1,0], [1,0,0]] },
-                    { pts: [0,draw_a,draw_a, draw_a,draw_a,draw_a], normals: [[0,1,0], [0,0,1]] },
-                    { pts: [0,0,0, 0,draw_a,0], normals: [[-1,0,0], [0,0,-1]] },
-                    { pts: [draw_a,0,0, draw_a,draw_a,0], normals: [[1,0,0], [0,0,-1]] },
-                    { pts: [0,0,draw_a, 0,draw_a,draw_a], normals: [[-1,0,0], [0,0,1]] },
-                    { pts: [draw_a,0,draw_a, draw_a,draw_a,draw_a], normals: [[1,0,0], [0,0,1]] }
-                ];
-
-                const ox = 0;
-                const oy = 0;
-                const oz = 0;
-
-                faces.forEach(f => {
-                    const faceGroup = new THREE.Group();
-                    faceGroup.userData.normal = new THREE.Vector3(...f.n);
-                    faceGroup.userData.center = new THREE.Vector3(...f.c).add(new THREE.Vector3(ox, oy, oz));
-
-                    f.pts.forEach((pts, idx) => {
-                        const p1 = new THREE.Vector3(pts[0]+ox, pts[1]+oy, pts[2]+oz);
-                        const p2 = new THREE.Vector3(pts[3]+ox, pts[4]+oy, pts[5]+oz);
-                        const color = (idx % 2 === 0) ? colorDiagonal1 : colorDiagonal2;
-                        const line = createLineObj(p1, p2, color, 1.0, true, true);
-                        line.renderOrder = 997;
-                        faceGroup.add(line);
-                    });
-                    surfaceLinesGroup.add(faceGroup);
-                });
-
-                edges.forEach(e => {
-                    const p1 = new THREE.Vector3(e.pts[0]+ox, e.pts[1]+oy, e.pts[2]+oz);
-                    const p2 = new THREE.Vector3(e.pts[3]+ox, e.pts[4]+oy, e.pts[5]+oz);
-                    const line = createLineObj(p1, p2, CONFIG.colors.auxCyan, 1.0, true, true);
-                    line.renderOrder = 996;
-                    line.userData.normals = e.normals.map(n => new THREE.Vector3(...n));
-                    line.userData.center = new THREE.Vector3().copy(p1).lerp(p2, 0.5);
-                    boxEdgesGroup.add(line);
-                });
-
-                if (STATE.isDiagonalMode) {
-                    const d_pts = [
-                        [new THREE.Vector3(0, 0, 0), new THREE.Vector3(draw_a, 0, draw_a)],
-                        [new THREE.Vector3(draw_a, 0, draw_a), new THREE.Vector3(draw_a, draw_a, draw_a)],
-                        [new THREE.Vector3(draw_a, draw_a, draw_a), new THREE.Vector3(0, draw_a, 0)],
-                        [new THREE.Vector3(0, draw_a, 0), new THREE.Vector3(0, 0, 0)]
-                    ];
-                    d_pts.forEach(pair => {
-                        const line = createLineObj(pair[0], pair[1], CONFIG.colors.auxCyan, 1.0, true, false);
-                        line.renderOrder = 998;
-                        diagonalLinesGroup.add(line);
-                    });
-
-                    if (STATE.type === 'ZnS') {
-                        const midX = draw_a / 2;
-                        const lineV = createLineObj(new THREE.Vector3(midX+ox, 0, midX+oz), new THREE.Vector3(midX+ox, draw_a, midX+oz), CONFIG.colors.auxCyan, 1.0, true, false);
-                        const lineH = createLineObj(new THREE.Vector3(ox, midX, oz), new THREE.Vector3(draw_a+ox, midX, draw_a+oz), CONFIG.colors.auxCyan, 1.0, true, false);
-                        lineV.renderOrder = 999; lineH.renderOrder = 999;
-                        diagonalLinesGroup.add(lineV); diagonalLinesGroup.add(lineH);
-
-                        const lineShort1 = createLineObj(new THREE.Vector3(draw_a+ox, midX, draw_a+oz), new THREE.Vector3(midX+ox, 0, midX+oz), colorDiagonal1, 1.0, true, false);
-                        const lineShort2 = createLineObj(new THREE.Vector3(ox, midX, oz), new THREE.Vector3(midX+ox, 0, midX+oz), colorDiagonal2, 1.0, true, false);
-                        lineShort1.renderOrder = 999; lineShort2.renderOrder = 999;
-                        diagonalLinesGroup.add(lineShort1); diagonalLinesGroup.add(lineShort2);
-                    }
-
-                    const lineDiag1 = createLineObj(new THREE.Vector3(ox, 0, oz), new THREE.Vector3(draw_a+ox, draw_a, draw_a+oz), colorDiagonal1, 1.0, true, false);
-                    const lineDiag2 = createLineObj(new THREE.Vector3(ox, draw_a, oz), new THREE.Vector3(draw_a+ox, 0, draw_a+oz), colorDiagonal2, 1.0, true, false);
-                    lineDiag1.renderOrder = 999; lineDiag2.renderOrder = 999;
-                    diagonalLinesGroup.add(lineDiag1); diagonalLinesGroup.add(lineDiag2);
-                }
-            }
-
-            if (STATE.isDiagonalMode) {
-                const clickPlaneGeo = new THREE.PlaneGeometry(Math.sqrt(2) * draw_a, draw_a);
-                const clickPlaneMat = new THREE.MeshBasicMaterial({ visible: false, depthTest: false });
-                const clickPanel = new THREE.Mesh(clickPlaneGeo, clickPlaneMat);
-                clickPanel.position.set(draw_a/2, draw_a/2, draw_a/2);
-                clickPanel.lookAt(new THREE.Vector3(draw_a/2, draw_a/2, draw_a/2).add(new THREE.Vector3(-1, 0, 1)));
-                clickPanel.userData.isDiagonalPlane = true;
-                diagonalLinesGroup.add(clickPanel);
+            if (STATE.auxLinesState) {
+                IonGuides.populate(THREE,boxEdgesGroup,
+                    IonGuides.segmentsFor(STATE.gridMode,STATE.auxLinesState,!!diagonalPlane,STATE.type),
+                    draw_a,diagonalPlane,scene.background.getHex()===0x666666);
             }
 
             gridFrame = new THREE.LineSegments(
@@ -928,6 +781,7 @@
                 new THREE.LineBasicMaterial({ color: CONFIG.colors.grid, transparent: true, opacity: 0.3, clippingPlanes: planes })
             );
             gridFrame.position.set(draw_a * multX / 2, draw_a * multY / 2, draw_a * multZ / 2);
+            gridFrame.visible = !STATE.auxLinesState;
             scene.add(gridFrame);
 
             DOM.ratioDisplay.innerText = STATE.ratio.toFixed(3);
@@ -959,8 +813,7 @@
             if(count===0)return FCCGeometry.pickAtom(visible,hiddenIons,'hide',null);
             if(count === 1){
                 if(!visible.length)return;
-                STATE.auxLinesState = (STATE.auxLinesState + 1) % 3;
-                checkOpacityForceState();updateScene();return;
+                cycleIonGuides();return;
             }
             if(count!==2)return;
             const recent = recentHiddenIon && Date.now()-recentHiddenIon.time < 5000 && Math.hypot(point.x-recentHiddenIon.x,point.y-recentHiddenIon.y)<12 ? recentHiddenIon.id : null;
@@ -1065,8 +918,6 @@
                         STATE.isDiagonalMode = !STATE.isDiagonalMode;
                         e.target.classList.toggle('active', STATE.isDiagonalMode);
 
-                        checkOpacityForceState();
-
                     } else {
                         STATE[prop] = !STATE[prop];
                         e.target.classList.toggle('active', STATE[prop]);
@@ -1080,7 +931,6 @@
                         if (!STATE.isClipping && STATE.isDiagonalMode) {
                             STATE.isDiagonalMode = false;
                             DOM.diagonalBtn.classList.remove('active');
-                            checkOpacityForceState();
                         }
                     }
                     updateScene();
@@ -1134,7 +984,8 @@
                 scene.background = new THREE.Color(c === 'white' ? 0xf8f9fa : c === 'gray' ? 0x666666 : 0x050505);
                 document.querySelectorAll('.bg-btns button').forEach(b => b.classList.remove('active'));
                 e.target.classList.add('active');
-                syncPanelUI();
+                if (STATE.auxLinesState && STATE.type !== 'FCC') updateScene();
+                else syncPanelUI();
             });
 
             const handleOpacity = (e, type) => {
@@ -1142,16 +993,14 @@
                 if(Math.abs(v - 0.75) < 0.02) v = 0.75;
                 e.target.value = v;
 
-                if (!STATE.isOpacityForced) {
-                    STATE[`opacity${type}`] = v;
-                    STATE[`savedOpacity${type}`] = v;
-                    updateOpacityUI();
-                    updateScene();
-                }
+                STATE[`opacity${type}`] = v;
+                updateOpacityUI();
+                updateScene();
             };
             DOM.opacityPSlider.oninput = e => handleOpacity(e, 'P');
             DOM.opacityMSlider.oninput = e => handleOpacity(e, 'M');
 
+            document.getElementById('ion-guide-cycle').onclick = cycleIonGuides;
             document.getElementById('ion-restore').onclick = () => {
                 for(const id of hiddenIons)if(id.startsWith(STATE.type+':'))hiddenIons.delete(id);
                 recentHiddenIon=null;updateScene();
@@ -1245,23 +1094,6 @@
             requestAnimationFrame(animate);
             if (STATE.type === 'FCC') { controls.update(); fcc.render(activeCamera, scene.background); return; }
 
-            if (STATE.auxLinesState > 0 && surfaceLinesGroup) {
-                let camDir = new THREE.Vector3();
-                activeCamera.getWorldDirection(camDir);
-                camDir.negate();
-
-                surfaceLinesGroup.children.forEach(faceGroup => {
-                    const normal = faceGroup.userData.normal;
-                    if (STATE.isOrthographic) {
-                        faceGroup.visible = (normal.dot(camDir) > 0);
-                    } else {
-                        const center = faceGroup.userData.center;
-                        const camToCenter = new THREE.Vector3().subVectors(activeCamera.position, center);
-                        faceGroup.visible = (camToCenter.dot(normal) > 0);
-                    }
-                });
-            }
-
             if (STATE.auxLinesState > 0 && boxEdgesGroup) {
                 let camDir = new THREE.Vector3();
                 activeCamera.getWorldDirection(camDir);
@@ -1282,22 +1114,6 @@
                     }
                     edgeMesh.visible = isVisible;
                 });
-            }
-
-            if (STATE.isDiagonalMode && diagonalLinesGroup) {
-                const a = calculateRealA(STATE.type, STATE.ratio, STATE.rMinus, STATE.isAvoidOverlap);
-                const draw_a = STATE.isFixedBoxMode ? STATE.savedFixedA : a;
-                const multX = STATE.gridMode > 0 ? 2 : 1;
-                const multY = STATE.gridMode === 2 ? 2 : 1;
-                const multZ = STATE.gridMode > 0 ? 2 : 1;
-
-                const center = new THREE.Vector3(draw_a * multX / 2, draw_a * multY / 2, draw_a * multZ / 2);
-
-                const normal = new THREE.Vector3(1, 0, -1).normalize();
-                const camToCenter = new THREE.Vector3().subVectors(activeCamera.position, center);
-
-                const dot = camToCenter.dot(normal);
-                diagonalLinesGroup.visible = (dot > 0);
             }
 
             controls.update();
