@@ -8,17 +8,17 @@ function createViewCube({THREE,getCamera,controls,state,stopMotion,onChange}) {
  ['TOP',V(0,1,0),[V(-1,1,-1),V(-1,1,1),V(1,1,1)]],['BOTTOM',V(0,-1,0),[V(-1,-1,-1),V(1,-1,1),V(-1,-1,1)]],['LEFT',V(-1,0,0),[V(-1,-1,-1),V(-1,-1,1),V(-1,1,1),V(-1,1,-1)]],['FRONT',V(0,0,1),[V(-1,-1,1),V(1,-1,1),V(1,1,1),V(-1,1,1)]],['SECTION',V(1,0,-1).normalize(),[V(-1,-1,-1),V(-1,1,-1),V(1,1,1),V(1,-1,1)]]
  ] : [['FRONT',V(0,0,1)],['BACK',V(0,0,-1)],['RIGHT',V(1,0,0)],['LEFT',V(-1,0,0)],['TOP',V(0,1,0)],['BOTTOM',V(0,-1,0)]].map(([name,n])=>{const u=Math.abs(n.y)===1?V(1,0,0):V(0,1,0),v=new THREE.Vector3().crossVectors(n,u);return[name,n,[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>n.clone().addScaledVector(u,a).addScaledVector(v,b))];});
  // B: fitting the viewing direction leaves one free rotation about that direction.
- // Only admit the cube's equivalent tidy poses, then minimize 3D rotation from NOW.
+ // Admit each visibly aligned roll for this feature, then minimize rotation from NOW.
  const X=V(1,0,0),Y=V(0,1,0),Z=V(0,0,1),origin=V(0,0,0);
  function tidyUps(hit) {
-  if(hit.corner) { // One of the three signed, incident axis directions points up on screen.
-   const {x,y,z}=hit.n;
-   return [V(0,y,0),V(x,0,0),V(0,0,z)];
+  if(hit.corner) { // Any incident ridge on a vertical line, upward OR downward (six tidy rolls).
+   return [Y,X,Z,Y.clone().negate(),X.clone().negate(),Z.clone().negate()];
   }
-  if(hit.edge) { // The selected ridge is vertical, in either direction (also works for a cut edge).
+  if(hit.edge) { // Any horizontal or vertical selected ridge is already tidy, including cut edges.
    const along=hit.edge[1].world.clone().sub(hit.edge[0].world);
    if((along.x||along.y||along.z)<0)along.negate(); // deterministic tie, independent of polygon winding
-   return [along,along.clone().negate()];
+   const across=V(0,0,0).crossVectors(hit.n,along);
+   return [along,across,along.clone().negate(),across.clone().negate()];
   }
   if(hit.face.name==='SECTION')return [Y]; // separate, intentionally upright section command
   const defaultUp=hit.n.y?V(0,0,-hit.n.y):Y;

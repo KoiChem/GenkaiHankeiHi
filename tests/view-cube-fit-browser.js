@@ -34,13 +34,27 @@ async page => {
    // An outward top-right-front corner tap from the default view; report actual full rotation (not direction only).
    set(look(V(1.3,1,1.6).normalize(),V(0,1,0)));const startDefault=c.quaternion.clone();tap(point(close));time+=600;update();
    window.cubeDefaultFitDegrees=c.quaternion.angleTo(startDefault)*180/Math.PI;
+   // A FRONT view already has tidy horizontal/vertical ridges. Selecting the upper or right
+   // one needs only a 45-degree orbit, not an additional quarter-turn about the sightline.
+   const frontQ=look(V(0,0,1),V(0,1,0));
+   for(const edge of [V(0,1,1),V(1,0,1)]){
+    set(frontQ);tap(point(edge));time+=500;update();
+    check(Math.abs(c.quaternion.angleTo(frontQ)-Math.PI/4)<1e-7,'upright FRONT edge spun unnecessarily '+edge.toArray());
+   }
+   // When a corner is already centered and one of its three spokes is straight down,
+   // it is just as tidy as a spoke straight up. A tap must not rotate it by 60 degrees.
+   const downCorner=look(close,V(0,-1,0));set(downCorner);tap(point(close));time+=500;update();
+   check(c.quaternion.angleTo(downCorner)<1e-7,'already tidy downward corner spun');
    // Each expected frame is calculated directly from exact model-space geometry; no application helper calls.
    for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
     const n=V(x,y,z),k=Math.abs(x)+Math.abs(y)+Math.abs(z);if(!k)continue;features++;
     const d=n.clone().normalize();let ups=[];
     if(k===1){for(const axis of [V(1,0,0),V(0,1,0),V(0,0,1)])if(!axis.dot(d))ups.push(axis,axis.clone().negate());}
-    if(k===2){const along=V(x===0?1:0,y===0?1:0,z===0?1:0);ups=[along,along.clone().negate()];}
-    if(k===3)ups=[V(x,0,0),V(0,y,0),V(0,0,z)];
+    if(k===2){
+     const along=V(+(x===0),+(y===0),+(z===0)),across=d.clone().cross(along);
+     ups=[along,across,along.clone().negate(),across.clone().negate()];
+    }
+    if(k===3)ups=[V(x,0,0),V(0,y,0),V(0,0,z),V(-x,0,0),V(0,-y,0),V(0,0,-z)];
     const canonical=ups.map(up=>look(d,up));
     for(let j=0;j<32;j++){
      const rolled=canonical[0].clone().multiply(Q().setFromAxisAngle(V(0,0,1),(2*rand()-1)*Math.PI));
