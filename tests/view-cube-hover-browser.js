@@ -14,7 +14,7 @@ async page => {
  const cube = page.locator('#view-cube');
  await cube.focus();
  const rect = await cube.boundingBox(), cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2;
- const settle = () => page.waitForTimeout(330);
+ const settle = () => page.waitForTimeout(1750);
  const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
  const move = async (x, y) => { await page.mouse.move(cx + x, cy + y); await frame(); };
  const pose = () => page.evaluate(() => window.cubePose());

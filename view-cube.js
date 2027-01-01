@@ -25,7 +25,7 @@ function createViewCube({THREE,getCamera,controls,state,stopMotion,onChange}) {
   const right=V(0,0,0).crossVectors(defaultUp,hit.n);
   return [defaultUp,right,defaultUp.clone().negate(),right.clone().negate()];
  }
- function aim(n,ups) {
+ function aim(n,ups,durationScale=1) {
   stopMotion();onChange();const c=getCamera(),start=c.quaternion.clone().normalize(),dir=n.clone().normalize();
   let end=null,best=-1;
   for(const up of ups) {
@@ -37,7 +37,7 @@ function createViewCube({THREE,getCamera,controls,state,stopMotion,onChange}) {
   if(angle<1e-7){transition=null;return;}
   // Angle-scaled smoothstep starts and ends at rest. Respect reduced-motion display settings.
   transition={camera:c,start,end,t:performance.now(),distance:c.position.distanceTo(controls.target),
-   duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(330,100+angle*85)};
+   duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:durationScale*Math.min(330,100+angle*85)};
  }
  function canvasPoint(event) {
   const r=canvas.getBoundingClientRect();
@@ -139,7 +139,7 @@ function createViewCube({THREE,getCamera,controls,state,stopMotion,onChange}) {
   if(!down||e.pointerId!==down.id)return;
   if(!moved) {
    const hit=pick(canvasPoint(e));
-   if(hit)aim(hit.n,tidyUps(hit));
+   if(hit)aim(hit.n,tidyUps(hit),5); // Show tap transitions at one-fifth the previous speed.
   }
   down=null;
   trackMouse(e);

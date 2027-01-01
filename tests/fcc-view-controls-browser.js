@@ -68,7 +68,7 @@ async(page)=>{
  check(Math.abs(cube.width-86.4)<1&&(await page.evaluate(()=>window.__cubeText||[])).length===0,'larger view cube has no drawn labels',JSON.stringify(cube));
  await click('#toggle-diagonal');
  await page.evaluate(()=>{const c=__viewArgs.getCamera(),t=__viewArgs.controls.target,d=c.position.distanceTo(t);c.position.copy(t).add(new THREE.Vector3(1,.3,-1).normalize().multiplyScalar(d));c.up.set(0,1,0);__viewArgs.controls.update();});
- await page.waitForTimeout(120);const pos=await page.locator('#view-cube').boundingBox();await page.mouse.click(pos.x+pos.width/2,pos.y+pos.height/2);await page.waitForTimeout(350);
+ await page.waitForTimeout(120);const pos=await page.locator('#view-cube').boundingBox();await page.mouse.click(pos.x+pos.width/2,pos.y+pos.height/2);await page.waitForFunction(()=>__viewArgs.getCamera().position.clone().sub(__viewArgs.controls.target).normalize().dot(new THREE.Vector3(1,0,-1).normalize())>1-1e-10);
  const dot=await page.evaluate(()=>__viewArgs.getCamera().position.clone().sub(__viewArgs.controls.target).normalize().dot(new THREE.Vector3(1,0,-1).normalize()));
  check(dot>.9999,'unlabelled section face still selects the section view',String(dot));
  await page.evaluate(()=>{const c=__viewArgs.getCamera(),t=__viewArgs.controls.target,d=c.position.distanceTo(t);c.position.copy(t).add(new THREE.Vector3(1,.6,-1).normalize().multiplyScalar(d));c.up.set(0,1,0);__viewArgs.controls.update();});

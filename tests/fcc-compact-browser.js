@@ -101,7 +101,7 @@ async(page)=>{
  });
  await page.waitForTimeout(100);
  const sectionBox=await page.locator('#view-cube').boundingBox();
- await page.mouse.click(sectionBox.x+sectionBox.width/2,sectionBox.y+sectionBox.height/2);await page.waitForTimeout(350);
+ await page.mouse.click(sectionBox.x+sectionBox.width/2,sectionBox.y+sectionBox.height/2);await page.waitForTimeout(1750);
  const sectionAfter=await page.evaluate(()=>{
   const c=__compactArgs.getCamera(),controls=__compactArgs.controls;
   return{dot:c.position.clone().sub(controls.target).normalize().dot(new THREE.Vector3(1,0,-1).normalize()),target:controls.target.toArray(),distance:c.position.distanceTo(controls.target),offset:[STATE.viewOffsetX,STATE.viewOffsetY]};
