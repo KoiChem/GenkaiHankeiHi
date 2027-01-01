@@ -138,3 +138,7 @@ Physical Safari and Android touch feel require device testing.
 ## Current hide and restore gestures (2026-11-12)
 
 Run `fcc-hold-swipe-browser.js` independently. It initializes its own scene instrumentation and verifies long-press swipe hiding, double-tap restoration, triple-tap cancellation, and auxiliary-action suppression for all four crystal types (52 checks). Older scenario assertions about double-tap hiding or triple-tap restoration describe the previous interaction contract.
+
+## ViewCube: nearest tidy view
+
+Run `tests/view-cube-fit-browser.js` like the other Playwright scenarios. It uses the actual rendered application, Three.js camera and TrackballControls. Across 26 standard directions it checks the nearest valid tidy rotation (each face 4, ridge 2, vertex 3), distance and framing, repeat taps, overlapping projected targets, and interruption during motion. The mathematical sweep uses a controlled clock; a genuine browser mouse click or touchscreen tap checks the input path separately. `tests/view-cube-hover-browser.js` also exercises SECTION and stereo behavior.
