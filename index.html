@@ -166,7 +166,7 @@
     <script src="selection-glow.js?v=20261112-dpr-fix"></script>
     <script src="fcc-view.js?v=20261214-mouse-hold"></script>
     <script src="model-views.js?v=20261102-panel"></script>
-    <script src="view-cube.js?v=20270101-slow-tap"></script>
+    <script src="view-cube.js?v=20270102-tap-4x"></script>
 </head>
 <body>
 
@@ -595,6 +595,23 @@
 
         };
 
+        // Desired values after leaving the visible ion diagonals. No session in FCC.
+        // This snapshot changes only when a user actually changes that slider.
+        let opacityAfterDiagonals = null;
+        const syncDiagonalOpacity = () => {
+            const visible = STATE.type !== 'FCC' && STATE.auxLinesState === 2;
+            if (visible === (opacityAfterDiagonals !== null)) return;
+            if (visible) {
+                opacityAfterDiagonals = { P: STATE.opacityP, M: STATE.opacityM };
+                STATE.opacityP = STATE.opacityM = 1;
+            } else {
+                STATE.opacityP = opacityAfterDiagonals.P;
+                STATE.opacityM = opacityAfterDiagonals.M;
+                opacityAfterDiagonals = null;
+            }
+            updateOpacityUI();
+        };
+
         // Both the visible-ion gesture and this keyboard-accessible fallback use the same cycle.
         const ionGuideLabels = ['なし', '枠', '枠＋対角線'];
         const cycleIonGuides = () => {
@@ -634,6 +651,7 @@
         }
 
         const updateScene = () => {
+            syncDiagonalOpacity();
             syncPanelUI();
             const isFCC = STATE.type === 'FCC';
             document.getElementById('fcc-controls').hidden = !isFCC;
@@ -993,6 +1011,7 @@
                 if(Math.abs(v - 0.75) < 0.02) v = 0.75;
                 e.target.value = v;
 
+                if (opacityAfterDiagonals && v !== STATE[`opacity${type}`]) opacityAfterDiagonals[type] = v;
                 STATE[`opacity${type}`] = v;
                 updateOpacityUI();
                 updateScene();

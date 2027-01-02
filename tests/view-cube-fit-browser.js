@@ -45,7 +45,7 @@ async page => {
    // it is just as tidy as a spoke straight up. A tap must not rotate it by 60 degrees.
    const downCorner=look(close,V(0,-1,0));set(downCorner);tap(point(close));time+=1700;update();
    check(c.quaternion.angleTo(downCorner)<1e-7,'already tidy downward corner spun');
-   // Verify exact 1/5 speed at equal normalized times on two angles (including
+   // Verify exact 1/4 speed at equal normalized times across tap angles (including
    // the 330ms cap for the deliberately inverted SECTION), not merely endpoint.
    // Keyboard intentionally keeps the original pace. Reduced motion stays immediate.
    const samples=[];
@@ -62,15 +62,15 @@ async page => {
     samples.push({label,angle:angle*180/Math.PI,oldMs:old,expectedMs:duration,worstErr});
    }
    const edge45=V(0,1,1),up=V(0,1,0),frontDir=V(0,0,1);
-   timing('face tap',look(frontDir,up).multiply(Q().setFromAxisAngle(frontDir,Math.PI/5)),frontQ,()=>tap(point(frontDir)),5);
-   timing('edge tap',frontQ,look(edge45,up),()=>tap(point(edge45)),5);
-   timing('corner tap',look(V(1.3,1,1.6),up),look(close,up),()=>tap(point(close)),5);
+   timing('face tap',look(frontDir,up).multiply(Q().setFromAxisAngle(frontDir,Math.PI/5)),frontQ,()=>tap(point(frontDir)),4);
+   timing('edge tap',frontQ,look(edge45,up),()=>tap(point(edge45)),4);
+   timing('corner tap',look(V(1.3,1,1.6),up),look(close,up),()=>tap(point(close)),4);
    timing('keyboard ArrowRight',frontQ,look(V(1,0,0),up),()=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true})),1);
    // Existing cut-face mode exposes a special face even when the camera is upside down.
    const {isClipping,isDiagonalMode,type}=state;
    state.type='NaCl';state.isClipping=state.isDiagonalMode=true;
    const section=V(1,0,-1);
-   timing('SECTION inverted tap',look(section,V(0,-1,0)),look(section,up),()=>tap(point(section)),5);
+   timing('SECTION inverted tap',look(section,V(0,-1,0)),look(section,up),()=>tap(point(section)),4);
    state.type=type;state.isClipping=isClipping;state.isDiagonalMode=isDiagonalMode;
    window.cubeDurationSamples=samples;
    // Each expected frame is calculated directly from exact model-space geometry; no application helper calls.

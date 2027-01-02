@@ -139,7 +139,7 @@ function createViewCube({THREE,getCamera,controls,state,stopMotion,onChange}) {
   if(!down||e.pointerId!==down.id)return;
   if(!moved) {
    const hit=pick(canvasPoint(e));
-   if(hit)aim(hit.n,tidyUps(hit),5); // Show tap transitions at one-fifth the previous speed.
+   if(hit)aim(hit.n,tidyUps(hit),4); // Four times the original tap duration; keyboard keeps its original pace.
   }
   down=null;
   trackMouse(e);
