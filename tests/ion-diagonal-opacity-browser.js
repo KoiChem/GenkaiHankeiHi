@@ -2,6 +2,7 @@
 async page => {
  const passed=[],assert=(ok,label,detail='')=>{if(!ok)throw Error(label+': '+detail);passed.push(label);};
  await page.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{
+  document.addEventListener('pointerdown',e=>{window.opacityPointer=e.pointerType;},true);
   const make=window.createFCCView;
   window.createFCCView=opts=>{
    window.opacityView=opts;
@@ -31,7 +32,8 @@ async page => {
   const meshes=[];opacityIonScene.traverse(m=>{if(m.geometry?.type==='SphereGeometry'&&m.material?.color.getHex()===color)meshes.push(m.material.opacity);});
   return [...new Set(meshes)];
  }));
- const touch=await page.evaluate(()=>navigator.maxTouchPoints>0);
+ const touch=await page.evaluate(()=>matchMedia('(pointer:coarse)').matches);
+ const assertPointer=async label=>assert(await page.evaluate(()=>window.opacityPointer)===(touch?'touch':'mouse'),label);
  const panel=async open=>{
   const closed=await page.locator('#ui-panel').evaluate(e=>e.classList.contains('hidden'));
   if(closed===open){await page.locator('#toggle-panel-btn').click();await page.waitForTimeout(430);}
@@ -51,6 +53,7 @@ async page => {
  assert(!!point,'unobstructed ion available');
  if(touch)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
  await page.waitForFunction(()=>STATE.auxLinesState===2);
+ await assertPointer('genuine native pointer on visible ion');
  await state('visible ion tap starts both channels at 100%',2,1,1);
  assert(JSON.stringify(await material())==='[[1],[1]]','both rendered ion materials are opaque');
  await input('p',1);await cycle();await state('unchanged input restores each exact starting value',0,.7,.6);
@@ -69,6 +72,7 @@ async page => {
  await cycle();await cycle();
  const range=page.locator('#opacity-p-slider');await range.scrollIntoViewIfNeeded();const r=await range.boundingBox(),x=r.x+r.width*.45,y=r.y+r.height/2;
  if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+ await assertPointer('genuine native pointer on range');
  const manual=await range.evaluate(e=>+e.value);
  assert(manual>0&&manual<1,'native slider input while diagonals visible');
  await type('FCC');await state('leaving ionic model settles both channels',2,manual,.24);
